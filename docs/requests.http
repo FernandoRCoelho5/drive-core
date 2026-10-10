@@ -1,0 +1,103 @@
+### DriveCore API — testes manuais (extensão REST Client do VS Code)
+### Ajuste @baseUrl para a URL do deploy, se necessário.
+### Execute na ordem: o POST de sucesso salva o id criado em {{criar.response.body.id}}.
+
+@baseUrl = http://localhost:3000
+
+### 0. Saúde da API — 200
+GET {{baseUrl}}/api/health
+
+### 1. Enums aceitos pelo banco — 200
+GET {{baseUrl}}/veiculos/meta/enums
+
+### 2. GET /veiculos — lista todos — 200 (array, vazio se não houver registros)
+GET {{baseUrl}}/veiculos
+
+### 3. POST /veiculos — sucesso, sem status_producao (deve gravar 'em_producao') — 201
+# @name criar
+POST {{baseUrl}}/veiculos
+Content-Type: application/json
+
+{
+  "modelo": "DriveCore Volt GT",
+  "tipo_propulsao": "eletrico",
+  "ano_modelo": 2026,
+  "autonomia_km": 450,
+  "capacidade_bateria_kwh": 75.50,
+  "preco_base": 189900.00
+}
+
+### 4. POST /veiculos — dados inválidos — 400 com "detalhes" por campo
+POST {{baseUrl}}/veiculos
+Content-Type: application/json
+
+{
+  "modelo": "",
+  "tipo_propulsao": "diesel",
+  "ano_modelo": 1800,
+  "autonomia_km": -10,
+  "preco_base": 0
+}
+
+### 5. POST /veiculos — campos obrigatórios ausentes — 400
+POST {{baseUrl}}/veiculos
+Content-Type: application/json
+
+{}
+
+### 6. POST /veiculos — JSON malformado — 400
+POST {{baseUrl}}/veiculos
+Content-Type: application/json
+
+{ "modelo": "Sem fechar"
+
+### 7. GET /veiculos/:id — sucesso — 200
+GET {{baseUrl}}/veiculos/{{criar.response.body.id}}
+
+### 8. GET /veiculos/:id — id inexistente — 404
+GET {{baseUrl}}/veiculos/999999
+
+### 9. GET /veiculos/:id — id inválido — 400
+GET {{baseUrl}}/veiculos/abc
+
+### 10. PUT /veiculos/:id — sucesso (atualização parcial) — 200
+PUT {{baseUrl}}/veiculos/{{criar.response.body.id}}
+Content-Type: application/json
+
+{
+  "preco_base": 199900.90,
+  "status_producao": "descontinuado"
+}
+
+### 11. PUT /veiculos/:id — valor inválido — 400
+PUT {{baseUrl}}/veiculos/{{criar.response.body.id}}
+Content-Type: application/json
+
+{
+  "capacidade_bateria_kwh": 75.555
+}
+
+### 12. PUT /veiculos/:id — nenhum campo válido — 400
+PUT {{baseUrl}}/veiculos/{{criar.response.body.id}}
+Content-Type: application/json
+
+{
+  "campo_que_nao_existe": 1
+}
+
+### 13. PUT /veiculos/:id — id inexistente — 404
+PUT {{baseUrl}}/veiculos/999999
+Content-Type: application/json
+
+{
+  "modelo": "Não existe"
+}
+
+### 14. DELETE /veiculos/:id — sucesso — 204
+DELETE {{baseUrl}}/veiculos/{{criar.response.body.id}}
+
+### 15. DELETE /veiculos/:id — id inexistente (ou já removido) — 404
+DELETE {{baseUrl}}/veiculos/{{criar.response.body.id}}
+
+### 16. Rota desconhecida — 404
+GET {{baseUrl}}/rota-inexistente

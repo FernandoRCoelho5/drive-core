@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+/* Identidade visual DriveCore -------------------------------------------------
+   Tokens de cor como variáveis CSS. O tema escuro é o padrão; o claro é
+   ativado por data-theme="light" no <html> (ver layout.tsx). */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --surface: #101a2c;
+  --card: #141f33;
+  --card-hover: #18253c;
+  --border: #22304a;
+  --text: #e6edf7;
+  --muted: #8fa3bf;
+  --primary: #22b8d8;
+  --primary-2: #1b8fb8;
+  --on-primary: #04121c;
+  --success: #34c759;
+  --info: #2f8bff;
+  --warning: #f5a524;
+  --danger: #f0546a;
+  --neutral: #8fa3bf;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --glow: 0 0 0 1px rgb(34 184 216 / 0.35), 0 0 18px -2px rgb(34 184 216 / 0.45);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-hover: #f0f5fb;
+  --border: #dde5f0;
+  --text: #0f1b2d;
+  --muted: #52627a;
+  /* Mesmo ciano da marca, escurecido para contraste AA sobre fundo claro. */
+  --primary: #0a7c99;
+  --primary-2: #086a83;
+  --on-primary: #ffffff;
+  --success: #1e7f3a;
+  --info: #1f62c4;
+  --warning: #9a5b00;
+  --danger: #c42d48;
+  --neutral: #52627a;
+  --shadow: 0 1px 2px rgb(15 27 45 / 0.06), 0 8px 24px -14px rgb(15 27 45 / 0.25);
+  --glow: 0 0 0 1px rgb(10 124 153 / 0.25), 0 4px 14px -4px rgb(10 124 153 / 0.4);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-card-hover: var(--card-hover);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-2: var(--primary-2);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-info: var(--info);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-neutral: var(--neutral);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-poppins), var(--font-inter), ui-sans-serif, sans-serif;
+
+  --shadow-soft: var(--shadow);
+  --shadow-glow: var(--glow);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* Números alinhados em tabelas e cartões. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Foco visível e consistente para navegação por teclado. */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Diálogos nativos */
+dialog::backdrop {
+  background: rgb(4 10 20 / 0.65);
+  backdrop-filter: blur(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
