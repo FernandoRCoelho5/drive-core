@@ -3,13 +3,15 @@
 API REST de gerenciamento de veículos de uma montadora (**Node.js + Express + Knex + PostgreSQL/Neon**) e painel web em **Next.js** que consome essa API.
 
 > Trabalho individual da disciplina **Programação cliente/servidor** — FAETERJ.
+>
+> Desenvolvido por **Fernando Ramos Coelho**.
 
-**Deploys** (preencher após publicar):
+**Deploys:**
 
 | Projeto | URL |
 |---|---|
-| Backend (API) | `https://SEU-BACKEND.vercel.app` |
-| Frontend (painel) | `https://SEU-FRONTEND.vercel.app` |
+| Backend (API) | [drive-core-api.vercel.app](https://drive-core-api.vercel.app/) |
+| Frontend (painel) | [drive-core-five.vercel.app](https://drive-core-five.vercel.app/) |
 
 ---
 
@@ -415,14 +417,14 @@ Confira no GitHub que **nenhum `.env`** foi enviado (só os `.env.example`).
 3. **Framework Preset:** `Other`. Não é preciso comando de build.
 4. **Environment Variables:** `DATABASE_URL` = connection string do Neon (URL *pooler*).
 5. **Deploy**. O `vercel.json` envia todas as rotas para a função `api/index.js`, que exporta o app Express.
-6. Teste: `https://SEU-BACKEND.vercel.app/api/health` → `{"status":"ok"}` e `https://SEU-BACKEND.vercel.app/veiculos`.
+6. Teste: `https://drive-core-api.vercel.app/api/health` → `{"status":"ok"}` e `https://drive-core-api.vercel.app/veiculos`.
 
 ### 3. Projeto do frontend
 
 1. **Add New… → Project** → importe o **mesmo** repositório.
 2. **Root Directory:** `frontend`. **Framework Preset:** `Next.js`.
-3. **Environment Variables:** `API_URL` = URL do backend **sem barra no final** (ex.: `https://SEU-BACKEND.vercel.app`).
-4. **Deploy** e teste `https://SEU-FRONTEND.vercel.app`.
+3. **Environment Variables:** `API_URL` = URL do backend **sem barra no final** (ex.: `https://drive-core-api.vercel.app`).
+4. **Deploy** e teste `https://drive-core-five.vercel.app`.
 
 > Se alterar `API_URL` depois, faça um **Redeploy**: os rewrites são gerados no build.
 
