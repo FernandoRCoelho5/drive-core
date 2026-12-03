@@ -12,8 +12,8 @@ API REST de gerenciamento de veículos de uma montadora (**Node.js + Express + K
 
 | Projeto | URL |
 |---|---|
-| Backend (API) | [drive-core-api.vercel.app](https://drive-core-api.vercel.app/) |
-| Frontend (painel) | [drive-core-five.vercel.app](https://drive-core-five.vercel.app/) |
+| Backend (API) | [drive-core-gamma.vercel.app](https://drive-core-gamma.vercel.app/) |
+| Frontend (painel) | [drive-core-zcld.vercel.app](https://drive-core-zcld.vercel.app/) |
 
 ---
 
@@ -591,14 +591,14 @@ Confira no GitHub que **nenhum `.env`** foi enviado (só os `.env.example`).
 3. **Framework Preset:** `Other`. Não é preciso comando de build.
 4. **Environment Variables:** `DATABASE_URL` = connection string do Neon (URL *pooler*), `JWT_SECRET` = segredo próprio (diferente do usado localmente) e `JWT_EXPIRES_IN` = `1h`.
 5. **Deploy**. O `vercel.json` envia todas as rotas para a função `api/index.js`, que exporta o app Express.
-6. Teste: `https://drive-core-api.vercel.app/api/health` → `{"status":"ok"}` e `https://drive-core-api.vercel.app/veiculos`.
+6. Teste: `https://drive-core-gamma.vercel.app/api/health` → `{"status":"ok"}` e `https://drive-core-gamma.vercel.app/veiculos`.
 
 ### 3. Projeto do frontend
 
 1. **Add New… → Project** → importe o **mesmo** repositório.
 2. **Root Directory:** `frontend`. **Framework Preset:** `Next.js`.
-3. **Environment Variables:** `API_URL` = URL do backend **sem barra no final** (ex.: `https://drive-core-api.vercel.app`).
-4. **Deploy** e teste `https://drive-core-five.vercel.app`.
+3. **Environment Variables:** `API_URL` = URL do backend **sem barra no final** (ex.: `https://drive-core-gamma.vercel.app`).
+4. **Deploy** e teste `https://drive-core-zcld.vercel.app`.
 
 > Se alterar `API_URL` depois, faça um **Redeploy**: os rewrites são gerados no build.
 
