@@ -1,12 +1,14 @@
 "use client";
 
 import Form from "next/form";
-import { Bell, Menu, Plus, Search, Settings } from "lucide-react";
+import { Bell, LogIn, LogOut, Menu, Plus, Search, Settings } from "lucide-react";
+import { useAuth } from "./AuthProvider";
 import { ThemeToggle } from "./ThemeToggle";
 import { useVeiculoActions } from "./VeiculoActions";
 
 export function Topbar({ onAbrirMenu }: { onAbrirMenu: () => void }) {
   const { abrirCadastro } = useVeiculoActions();
+  const { usuario, abrirLogin, sair } = useAuth();
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-surface/90 px-4 backdrop-blur sm:px-6">
@@ -57,14 +59,37 @@ export function Topbar({ onAbrirMenu }: { onAbrirMenu: () => void }) {
           <Bell className="size-4.5" aria-hidden="true" />
           <span className="absolute top-2 right-2 size-1.5 rounded-full bg-danger" aria-hidden="true" />
         </button>
-        <span
-          className="hidden size-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-2 font-display text-xs font-semibold text-on-primary sm:inline-flex"
-          title="Usuário de demonstração"
-          aria-label="Usuário: Admin DriveCore"
-          role="img"
-        >
-          AD
-        </span>
+        {usuario ? (
+          <>
+            <span
+              className="hidden size-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-2 font-display text-xs font-semibold text-on-primary sm:inline-flex"
+              title={`${usuario.nome}${usuario.level === 2 ? " (administrador)" : ""}`}
+              aria-label={`Usuário: ${usuario.nome}`}
+              role="img"
+            >
+              {iniciais(usuario.nome)}
+            </span>
+            <button
+              type="button"
+              onClick={sair}
+              className="inline-flex size-9 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-card hover:text-text"
+              aria-label="Sair da conta"
+              title="Sair"
+            >
+              <LogOut className="size-4.5" aria-hidden="true" />
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => abrirLogin()}
+            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors duration-150 hover:bg-card-hover"
+          >
+            <LogIn className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Entrar</span>
+            <span className="sr-only sm:hidden">Entrar</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={abrirCadastro}
@@ -77,4 +102,12 @@ export function Topbar({ onAbrirMenu }: { onAbrirMenu: () => void }) {
       </div>
     </header>
   );
+}
+
+/** "Maria Silva" → "MS"; "Maria" → "MA". */
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return "?";
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
 }

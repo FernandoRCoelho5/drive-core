@@ -1,7 +1,19 @@
 // Camada única de acesso à API.
 // - No servidor (Server Components) chama o backend diretamente via API_URL.
 // - No navegador chama /api/..., que o next.config.ts reescreve para o backend.
-import type { Enums, ErroApi, ErroDetalhe, Veiculo, VeiculoInput } from "@/types/veiculo";
+// - As requisições que alteram veículos enviam o JWT da sessão (Authorization: Bearer).
+import type {
+  CadastroUsuarioInput,
+  Enums,
+  ErroApi,
+  ErroDetalhe,
+  LoginInput,
+  LoginResposta,
+  Usuario,
+  Veiculo,
+  VeiculoInput,
+} from "@/types/veiculo";
+import { encerrarSessao, obterToken } from "./auth";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -13,6 +25,11 @@ export class ApiError extends Error {
     this.status = status;
     this.detalhes = detalhes;
   }
+}
+
+/** Erro 401 em uma rota protegida: a sessão foi encerrada e é preciso entrar de novo. */
+export function eErroDeSessao(erro: unknown): boolean {
+  return erro instanceof ApiError && erro.status === 401;
 }
 
 function montarUrl(caminho: string): string {
@@ -27,13 +44,21 @@ function eErroApi(valor: unknown): valor is ErroApi {
   return typeof valor === "object" && valor !== null && typeof (valor as ErroApi).erro === "string";
 }
 
-async function requisitar<T>(caminho: string, init: RequestInit = {}): Promise<T> {
+interface Opcoes extends RequestInit {
+  /** true nas rotas protegidas: envia o token e trata 401 como sessão expirada. */
+  autenticado?: boolean;
+}
+
+async function requisitar<T>(caminho: string, { autenticado = false, ...init }: Opcoes = {}): Promise<T> {
+  const token = autenticado ? obterToken() : null;
+
   const resposta = await fetch(montarUrl(caminho), {
     ...init,
     cache: "no-store",
     headers: {
       Accept: "application/json",
       ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
   });
@@ -45,6 +70,11 @@ async function requisitar<T>(caminho: string, init: RequestInit = {}): Promise<T
   const corpo: unknown = await resposta.json().catch(() => null);
 
   if (!resposta.ok) {
+    if (autenticado && resposta.status === 401) {
+      // Token ausente, inválido ou expirado: descarta a sessão local.
+      encerrarSessao();
+      throw new ApiError(401, "Sua sessão expirou ou não é válida. Entre novamente para continuar.");
+    }
     if (eErroApi(corpo)) {
       throw new ApiError(resposta.status, corpo.erro, corpo.detalhes);
     }
@@ -61,14 +91,21 @@ export const api = {
     requisitar<Veiculo>(`/veiculos/${encodeURIComponent(String(id))}`),
 
   criarVeiculo: (dados: Partial<VeiculoInput>) =>
-    requisitar<Veiculo>("/veiculos", { method: "POST", body: JSON.stringify(dados) }),
+    requisitar<Veiculo>("/veiculos", { method: "POST", body: JSON.stringify(dados), autenticado: true }),
 
   atualizarVeiculo: (id: number, dados: Partial<VeiculoInput>) =>
-    requisitar<Veiculo>(`/veiculos/${id}`, { method: "PUT", body: JSON.stringify(dados) }),
+    requisitar<Veiculo>(`/veiculos/${id}`, { method: "PUT", body: JSON.stringify(dados), autenticado: true }),
 
-  removerVeiculo: (id: number) => requisitar<void>(`/veiculos/${id}`, { method: "DELETE" }),
+  removerVeiculo: (id: number) =>
+    requisitar<void>(`/veiculos/${id}`, { method: "DELETE", autenticado: true }),
 
   listarEnums: () => requisitar<Enums>("/veiculos/meta/enums"),
+
+  cadastrarUsuario: (dados: CadastroUsuarioInput) =>
+    requisitar<Usuario>("/usuarios", { method: "POST", body: JSON.stringify(dados) }),
+
+  login: (dados: LoginInput) =>
+    requisitar<LoginResposta>("/login", { method: "POST", body: JSON.stringify(dados) }),
 };
 
 /** Mensagem amigável para qualquer erro lançado pela camada de API. */

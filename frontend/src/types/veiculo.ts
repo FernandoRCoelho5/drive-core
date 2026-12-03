@@ -29,3 +29,28 @@ export interface ErroApi {
   erro: string;
   detalhes?: ErroDetalhe[];
 }
+
+/** Usuário como retornado por POST /usuarios (nunca inclui a senha). */
+export interface Usuario {
+  id: number;
+  nome: string;
+  email: string;
+  level: number;
+}
+
+export interface CadastroUsuarioInput {
+  nome: string;
+  email: string;
+  senha: string;
+}
+
+export interface LoginInput {
+  email: string;
+  senha: string;
+}
+
+/** Resposta de POST /login. */
+export interface LoginResposta {
+  token: string;
+  mensagem: string;
+}

@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Loader2, Save } from "lucide-react";
-import { ApiError, api, mensagemDeErro } from "@/lib/api";
+import { ApiError, api, eErroDeSessao, mensagemDeErro } from "@/lib/api";
 import { formatarEnum } from "@/lib/format";
 import { ANO_MIN, anoMaximo, validarFormulario, type ErrosDeCampo, type VeiculoFormValues } from "@/lib/schemas";
 import type { Enums, Veiculo } from "@/types/veiculo";
+import { useAuth } from "./AuthProvider";
 import { useToast } from "./Toaster";
 
 const STATUS_PADRAO = "em_producao";
@@ -43,6 +44,7 @@ interface VeiculoFormProps {
 
 export function VeiculoForm({ enums, veiculo, onSalvo, onCancelar }: VeiculoFormProps) {
   const toast = useToast();
+  const { exigirLogin } = useAuth();
   const [valores, setValores] = useState<VeiculoFormValues>(() => valoresIniciais(enums, veiculo));
   const [erros, setErros] = useState<ErrosDeCampo>({});
   const [enviando, setEnviando] = useState(false);
@@ -78,6 +80,8 @@ export function VeiculoForm({ enums, veiculo, onSalvo, onCancelar }: VeiculoForm
         setErros(daApi);
       }
       toast.erro(mensagemDeErro(erro));
+      // Sessão expirada: o login abre por cima do formulário, que mantém os dados digitados.
+      if (eErroDeSessao(erro)) exigirLogin();
     } finally {
       setEnviando(false);
     }

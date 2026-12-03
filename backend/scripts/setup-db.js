@@ -1,5 +1,5 @@
 // npm run db:setup
-// OPCIONAL e idempotente: cria os tipos enum e a tabela veiculos APENAS se
+// OPCIONAL e idempotente: cria os tipos enum e as tabelas veiculos e usuarios APENAS se
 // ainda não existirem. Use somente em um banco novo (ex.: seu próprio projeto
 // no Neon). NÃO execute no banco fornecido pelo professor, que já existe.
 const db = require('../src/database/db');
@@ -35,11 +35,22 @@ CREATE TABLE IF NOT EXISTS veiculos (
 );
 `;
 
+const SQL_USUARIOS = `
+CREATE TABLE IF NOT EXISTS usuarios (
+  id SERIAL PRIMARY KEY,
+  nome VARCHAR(100) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  senha VARCHAR(100) NOT NULL,
+  level INT NOT NULL DEFAULT 1
+);
+`;
+
 async function main() {
   // SQL estático (DDL), sem nenhum valor vindo do usuário.
   await db.raw(SQL_ENUMS);
   await db.raw(SQL_TABELA);
-  console.log('Estrutura verificada: tipos enum e tabela "veiculos" prontos.');
+  await db.raw(SQL_USUARIOS);
+  console.log('Estrutura verificada: tipos enum e tabelas "veiculos" e "usuarios" prontos.');
 }
 
 main()
