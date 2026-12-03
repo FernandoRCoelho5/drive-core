@@ -437,84 +437,82 @@ Também é possível rodar pela linha de comando: `npx newman run docs/veiculos.
 
 ### POST /usuarios
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| U1 | Sucesso | `{ "nome": "Maria Silva", "email": "maria@email.com", "senha": "123456" }` | 201 | `{ id, nome, email, level: 1 }`, sem senha | `docs/prints/u01-usuario-201.png` |
-| U2 | E-mail já cadastrado | mesmo e-mail do U1 | 409 | `{ "erro": "E-mail já cadastrado." }` | `docs/prints/u02-usuario-409.png` |
-| U3 | Campos ausentes | `{ "nome": "Sem email e senha" }` | 400 | `detalhes` com email e senha | `docs/prints/u03-usuario-400.png` |
-| U4 | Senha curta | `"senha": "123"` | 400 | `detalhes`: "deve ter ao menos 6 caracteres" | `docs/prints/u04-senha-curta.png` |
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| U1 | Sucesso | `{ "nome": "Maria Silva", "email": "maria@email.com", "senha": "123456" }` | 201 | `{ id, nome, email, level: 1 }`, sem senha |
+| U2 | E-mail já cadastrado | mesmo e-mail do U1 | 409 | `{ "erro": "E-mail já cadastrado." }` |
+| U3 | Campos ausentes | `{ "nome": "Sem email e senha" }` | 400 | `detalhes` com email e senha |
+| U4 | Senha curta | `"senha": "123"` | 400 | `detalhes`: "deve ter ao menos 6 caracteres" |
 
 ### POST /login
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| U5 | Falta a senha | `{ "email": "maria@email.com" }` | 400 | `{ "erro": "Informe email e senha." }` | `docs/prints/u05-login-400.png` |
-| U6 | E-mail inexistente | `nao.existe@email.com` | 401 | `{ "erro": "Credenciais inválidas" }` | `docs/prints/u06-login-email.png` |
-| U7 | Senha incorreta | e-mail certo, senha errada | 401 | `{ "erro": "Credenciais inválidas" }` (igual ao U6) | `docs/prints/u07-login-senha.png` |
-| U8 | Sucesso | e-mail e senha corretos | 200 | `{ "token": "eyJ...", "mensagem": "Autenticação realizada com sucesso" }`; payload com `id`, `nome`, `level`, `iat` e `exp` | `docs/prints/u08-login-200.png` |
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| U5 | Falta a senha | `{ "email": "maria@email.com" }` | 400 | `{ "erro": "Informe email e senha." }` |
+| U6 | E-mail inexistente | `nao.existe@email.com` | 401 | `{ "erro": "Credenciais inválidas" }` |
+| U7 | Senha incorreta | e-mail certo, senha errada | 401 | `{ "erro": "Credenciais inválidas" }` (igual ao U6) |
+| U8 | Sucesso | e-mail e senha corretos | 200 | `{ "token": "eyJ...", "mensagem": "Autenticação realizada com sucesso" }`; payload com `id`, `nome`, `level`, `iat` e `exp` |
 
 ### Rotas protegidas sem token válido
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| A1 | Sem token | `POST /veiculos` sem `Authorization` | 401 | `{ "erro": "Token não informado" }` | `docs/prints/a01-sem-token.png` |
-| A2 | Fora do formato | `Authorization: <token>` (sem `Bearer`) | 401 | `{ "erro": "Token não informado" }` | `docs/prints/a02-formato.png` |
-| A3 | Token adulterado | `Authorization: Bearer <token>adulterado` | 401 | `{ "erro": "Token inválido ou expirado" }` | `docs/prints/a03-adulterado.png` |
-| A4 | PUT sem token | `PUT /veiculos/{id}` | 401 | `{ "erro": "Token não informado" }` | `docs/prints/a04-put-sem-token.png` |
-| A5 | DELETE sem token | `DELETE /veiculos/{id}` | 401 | `{ "erro": "Token não informado" }` | `docs/prints/a05-delete-sem-token.png` |
-| A6 | Token expirado | rode a API com `JWT_EXPIRES_IN=10s`, faça login e espere 10 segundos antes do `DELETE` | 401 | `{ "erro": "Token inválido ou expirado" }` | `docs/prints/a06-expirado.png` |
-| A7 | GET continua público | `GET /veiculos/{id}` sem token | 200 | Objeto do veículo | `docs/prints/a07-get-publico.png` |
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| A1 | Sem token | `POST /veiculos` sem `Authorization` | 401 | `{ "erro": "Token não informado" }` |
+| A2 | Fora do formato | `Authorization: <token>` (sem `Bearer`) | 401 | `{ "erro": "Token não informado" }` |
+| A3 | Token adulterado | `Authorization: Bearer <token>adulterado` | 401 | `{ "erro": "Token inválido ou expirado" }` |
+| A4 | PUT sem token | `PUT /veiculos/{id}` | 401 | `{ "erro": "Token não informado" }` |
+| A5 | DELETE sem token | `DELETE /veiculos/{id}` | 401 | `{ "erro": "Token não informado" }` |
+| A6 | Token expirado | rode a API com `JWT_EXPIRES_IN=10s`, faça login e espere 10 segundos antes do `DELETE` | 401 | `{ "erro": "Token inválido ou expirado" }` |
+| A7 | GET continua público | `GET /veiculos/{id}` sem token | 200 | Objeto do veículo |
 
 Os cenários das tabelas abaixo (Etapa 1) continuam valendo; os de `POST`, `PUT` e `DELETE` agora são feitos **com** o token.
 
 ### GET /veiculos
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| 1 | Sucesso | `GET /veiculos` | 200 | Array JSON (vazio se não houver registros) | `docs/prints/01-get-todos.png` |
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| 1 | Sucesso | `GET /veiculos` | 200 | Array JSON (vazio se não houver registros) |
 
 ### GET /veiculos/:id
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| 2 | Sucesso | `GET /veiculos/{id criado}` | 200 | Objeto do veículo | `docs/prints/02-get-id.png` |
-| 3 | Id inexistente | `GET /veiculos/999999` | 404 | `{ "erro": "Veículo com id 999999 não encontrado." }` | `docs/prints/03-get-404.png` |
-| 4 | Id inválido | `GET /veiculos/abc` | 400 | `{ "erro": "O id deve ser um número inteiro positivo." }` | `docs/prints/04-get-400.png` |
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| 2 | Sucesso | `GET /veiculos/{id criado}` | 200 | Objeto do veículo |
+| 3 | Id inexistente | `GET /veiculos/999999` | 404 | `{ "erro": "Veículo com id 999999 não encontrado." }` |
+| 4 | Id inválido | `GET /veiculos/abc` | 400 | `{ "erro": "O id deve ser um número inteiro positivo." }` |
 
 ### POST /veiculos
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| 5 | Sucesso sem `status_producao` | corpo válido (exemplo acima) | 201 | Veículo com `id` gerado e `status_producao: "em_producao"` | `docs/prints/05-post-201.png` |
-| 6 | Dados inválidos | `modelo: ""`, `tipo_propulsao: "diesel"`, `ano_modelo: 1800`, `preco_base: 0` | 400 | `erro` + `detalhes` com um item por campo inválido | `docs/prints/06-post-400.png` |
-| 7 | Obrigatórios ausentes | `{}` | 400 | `detalhes` com "campo obrigatório" para modelo, tipo, ano e preço | `docs/prints/07-post-vazio.png` |
-| 8 | JSON malformado | `{ "modelo": "Sem fechar"` | 400 | `{ "erro": "JSON malformado no corpo da requisição." }` | `docs/prints/08-post-json.png` |
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| 5 | Sucesso sem `status_producao` | corpo válido (exemplo acima) | 201 | Veículo com `id` gerado e `status_producao: "em_producao"` |
+| 6 | Dados inválidos | `modelo: ""`, `tipo_propulsao: "diesel"`, `ano_modelo: 1800`, `preco_base: 0` | 400 | `erro` + `detalhes` com um item por campo inválido |
+| 7 | Obrigatórios ausentes | `{}` | 400 | `detalhes` com "campo obrigatório" para modelo, tipo, ano e preço |
+| 8 | JSON malformado | `{ "modelo": "Sem fechar"` | 400 | `{ "erro": "JSON malformado no corpo da requisição." }` |
 
 ### PUT /veiculos/:id
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| 9 | Sucesso (parcial) | `{ "preco_base": 199900.90, "status_producao": "descontinuado" }` | 200 | Registro completo com os campos atualizados | `docs/prints/09-put-200.png` |
-| 10 | Valor inválido | `{ "capacidade_bateria_kwh": 75.555 }` | 400 | `detalhes` indicando até 2 casas decimais | `docs/prints/10-put-400.png` |
-| 11 | Nenhum campo válido | `{ "campo_que_nao_existe": 1 }` | 400 | `{ "erro": "Nenhum campo válido foi enviado para atualização." }` | `docs/prints/11-put-vazio.png` |
-| 12 | Id inexistente | `PUT /veiculos/999999` | 404 | `{ "erro": "Veículo com id 999999 não encontrado." }` | `docs/prints/12-put-404.png` |
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| 9 | Sucesso (parcial) | `{ "preco_base": 199900.90, "status_producao": "descontinuado" }` | 200 | Registro completo com os campos atualizados |
+| 10 | Valor inválido | `{ "capacidade_bateria_kwh": 75.555 }` | 400 | `detalhes` indicando até 2 casas decimais |
+| 11 | Nenhum campo válido | `{ "campo_que_nao_existe": 1 }` | 400 | `{ "erro": "Nenhum campo válido foi enviado para atualização." }` |
+| 12 | Id inexistente | `PUT /veiculos/999999` | 404 | `{ "erro": "Veículo com id 999999 não encontrado." }` |
 
 ### DELETE /veiculos/:id
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| 13 | Sucesso | `DELETE /veiculos/{id criado}` | 204 | Sem conteúdo | `docs/prints/13-delete-204.png` |
-| 14 | Id inexistente / já removido | `DELETE /veiculos/{mesmo id}` | 404 | `{ "erro": "Veículo com id N não encontrado." }` | `docs/prints/14-delete-404.png` |
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| 13 | Sucesso | `DELETE /veiculos/{id criado}` | 204 | Sem conteúdo |
+| 14 | Id inexistente / já removido | `DELETE /veiculos/{mesmo id}` | 404 | `{ "erro": "Veículo com id N não encontrado." }` |
 
 ### Outros
 
-| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
-|---|---|---|---|---|---|
-| 15 | Rota desconhecida | `GET /rota-inexistente` | 404 | `{ "erro": "Rota GET /rota-inexistente não encontrada." }` | `docs/prints/15-rota-404.png` |
-| 16 | Enums do banco | `GET /veiculos/meta/enums` | 200 | `{ "tipo_propulsao": [...], "status_producao": [...] }` | `docs/prints/16-enums.png` |
-| 17 | Saúde | `GET /api/health` | 200 | `{ "status": "ok" }` | `docs/prints/17-health.png` |
-
-> 📸 Salve os prints do Postman/Insomnia/Thunder Client em `docs/prints/` com os nomes indicados na coluna "Print" (e, se quiser, troque o nome por `![](docs/prints/arquivo.png)` para exibir a imagem aqui).
+| # | Cenário | Requisição | Status esperado | Resposta esperada |
+|---|---|---|---|---|
+| 15 | Rota desconhecida | `GET /rota-inexistente` | 404 | `{ "erro": "Rota GET /rota-inexistente não encontrada." }` |
+| 16 | Enums do banco | `GET /veiculos/meta/enums` | 200 | `{ "tipo_propulsao": [...], "status_producao": [...] }` |
+| 17 | Saúde | `GET /api/health` | 200 | `{ "status": "ok" }` |
 
 ### Roteiro de testes manuais do frontend
 
