@@ -1,5 +1,5 @@
 // npm run db:inspect
-// Mostra os valores dos enums e as colunas da tabela veiculos (somente leitura).
+// Mostra os valores dos enums e as colunas das tabelas veiculos e usuarios (somente leitura).
 const db = require('../src/database/db');
 const { valoresDoEnum } = require('../src/repositories/veiculosRepository');
 
@@ -21,6 +21,20 @@ async function main() {
     console.table(colunas);
     const [{ total }] = await db('veiculos').count({ total: '*' });
     console.log(`Registros: ${total}`);
+  }
+
+  const colunasUsuarios = await db('information_schema.columns')
+    .select('column_name', 'data_type', 'is_nullable', 'column_default')
+    .where({ table_schema: 'public', table_name: 'usuarios' })
+    .orderBy('ordinal_position');
+
+  if (colunasUsuarios.length === 0) {
+    console.log('\nTabela "usuarios" não encontrada. Crie com: npm run db:usuarios');
+  } else {
+    console.log('\nColunas da tabela usuarios:');
+    console.table(colunasUsuarios);
+    const [{ total }] = await db('usuarios').count({ total: '*' });
+    console.log(`Usuários: ${total}`);
   }
 }
 

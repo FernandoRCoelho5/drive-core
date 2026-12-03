@@ -2,6 +2,8 @@
 
 API REST de gerenciamento de veículos de uma montadora (**Node.js + Express + Knex + PostgreSQL/Neon**) e painel web em **Next.js** que consome essa API.
 
+**Etapa 2 (autenticação e proteção de rotas):** a API agora tem cadastro de usuários com senha criptografada (**bcrypt**), login com emissão de token (**JWT**) e um middleware que exige o token nas rotas que alteram dados (`POST`, `PUT` e `DELETE` de `/veiculos`). As consultas (`GET`) continuam públicas.
+
 > Trabalho individual da disciplina **Programação cliente/servidor** — FAETERJ.
 >
 > Desenvolvido por **Fernando Ramos Coelho**.
@@ -25,11 +27,12 @@ API REST de gerenciamento de veículos de uma montadora (**Node.js + Express + K
 6. [Estrutura de pastas](#estrutura-de-pastas)
 7. [Banco de dados](#banco-de-dados)
 8. [Rotas da API](#rotas-da-api)
-9. [Validações e tratamento de erros](#validações-e-tratamento-de-erros)
-10. [Documentação dos testes](#documentação-dos-testes)
-11. [Frontend](#frontend)
-12. [Deploy na Vercel](#deploy-na-vercel)
-13. [Segurança](#segurança)
+9. [Autenticação (Etapa 2)](#autenticação-etapa-2)
+10. [Validações e tratamento de erros](#validações-e-tratamento-de-erros)
+11. [Documentação dos testes](#documentação-dos-testes)
+12. [Frontend](#frontend)
+13. [Deploy na Vercel](#deploy-na-vercel)
+14. [Segurança](#segurança)
 
 ---
 
@@ -40,6 +43,8 @@ API REST de gerenciamento de veículos de uma montadora (**Node.js + Express + K
 | Backend | Node.js (≥ 18, CommonJS) | Ambiente de execução |
 | Backend | Express 5 | Servidor HTTP e rotas |
 | Backend | Knex + pg | Query builder e driver PostgreSQL |
+| Backend | bcrypt | Hash da senha no cadastro e comparação no login |
+| Backend | jsonwebtoken | Geração do token no login (`sign`) e validação nas rotas protegidas (`verify`) |
 | Backend | dotenv, cors, nodemon | Variáveis de ambiente, CORS, recarga em desenvolvimento |
 | Banco | PostgreSQL (Neon) | Banco relacional na nuvem |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript | Interface web |
@@ -56,7 +61,7 @@ API REST de gerenciamento de veículos de uma montadora (**Node.js + Express + K
                                    └───────────────────────┘                 └──────────────────────┘
 ```
 
-- **Backend em camadas:** `routes.js` → `controllers/` (HTTP e status) → `validators/` (regras de negócio) → `repositories/` (todas as queries Knex) → `database/db.js` (instância única do Knex).
+- **Backend em camadas:** `routes.js` → `middlewares/auth.js` (só nas rotas protegidas) → `controllers/` (HTTP e status) → `validators/` (regras de negócio) → `repositories/` (todas as queries Knex) → `database/db.js` (instância única do Knex).
 - O **navegador nunca fala direto com o backend**: chama caminhos relativos `/api/veiculos/...`, que o Next.js reescreve (proxy) para a API. Assim não há problema de CORS nem URL do backend exposta no cliente.
 - Os **Server Components** do Next buscam os dados direto na API (`API_URL`) a cada requisição.
 - Só o backend conhece a `DATABASE_URL`.
@@ -82,16 +87,25 @@ npm install
 cp .env.example .env        # no Windows (PowerShell): Copy-Item .env.example .env
 ```
 
-Edite `backend/.env` e preencha a `DATABASE_URL` com a connection string do Neon:
+Edite `backend/.env` e preencha a `DATABASE_URL` com a connection string do Neon e um `JWT_SECRET` próprio:
 
 ```env
 DATABASE_URL='postgresql://USUARIO:SENHA@HOST-pooler.REGIAO.aws.neon.tech/banco?sslmode=require&channel_binding=require'
+JWT_SECRET=<texto longo e difícil de adivinhar>
+JWT_EXPIRES_IN=1h
 PORT=3000
 ```
 
-Confira a conexão e a estrutura do banco:
+Para gerar um segredo aleatório:
 
 ```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Crie a tabela `usuarios` (só cria se ainda não existir) e confira a conexão e a estrutura do banco:
+
+```bash
+npm run db:usuarios
 npm run db:inspect
 ```
 
@@ -129,8 +143,9 @@ O frontend roda na porta **3001** (`next dev -p 3001`) porque a 3000 é da API.
 |---|---|---|
 | `npm start` | backend | `node server.js` |
 | `npm run dev` | backend | `nodemon server.js` (recarrega ao salvar) |
-| `npm run db:inspect` | backend | Mostra os valores dos enums e as colunas da tabela (somente leitura) |
-| `npm run db:setup` | backend | **Opcional**: cria tipos e tabela se não existirem (ver [Banco de dados](#banco-de-dados)) |
+| `npm run db:inspect` | backend | Mostra os valores dos enums e as colunas das tabelas `veiculos` e `usuarios` (somente leitura) |
+| `npm run db:usuarios` | backend | Cria a tabela `usuarios` se ela não existir (seguro para o banco do professor) |
+| `npm run db:setup` | backend | **Opcional**: cria tipos e tabelas se não existirem, para um banco novo (ver [Banco de dados](#banco-de-dados)) |
 | `npm run dev` | frontend | Next.js em desenvolvimento na porta 3001 |
 | `npm run build` / `npm start` | frontend | Build de produção / servidor de produção na 3001 |
 | `npm run lint` | frontend | ESLint |
@@ -142,16 +157,25 @@ O frontend roda na porta **3001** (`next dev -p 3001`) porque a 3000 é da API.
 ├── backend/
 │   ├── api/index.js                  # entrada serverless da Vercel (exporta o app)
 │   ├── scripts/
+│   │   ├── create-usuarios.js        # npm run db:usuarios
 │   │   ├── inspect-db.js             # npm run db:inspect
 │   │   └── setup-db.js               # npm run db:setup (opcional)
 │   ├── src/
 │   │   ├── app.js                    # cria e configura o Express (sem listen)
-│   │   ├── routes.js                 # rotas
-│   │   ├── controllers/controllerProd.js
+│   │   ├── routes.js                 # rotas (públicas e protegidas)
+│   │   ├── controllers/
+│   │   │   ├── controllerVeiculos.js # CRUD de veículos
+│   │   │   └── controllerUsuarios.js # createUser (cadastro) e authUser (login)
 │   │   ├── database/db.js            # instância do Knex
-│   │   ├── repositories/veiculosRepository.js  # todas as queries Knex
-│   │   ├── validators/veiculoValidator.js
-│   │   ├── middlewares/errorHandler.js         # 404 e erros globais
+│   │   ├── repositories/
+│   │   │   ├── veiculosRepository.js # queries Knex de veículos
+│   │   │   └── usuariosRepository.js # queries Knex de usuários
+│   │   ├── validators/
+│   │   │   ├── veiculoValidator.js
+│   │   │   └── usuarioValidator.js
+│   │   ├── middlewares/
+│   │   │   ├── auth.js               # valida o JWT (Etapa 2)
+│   │   │   └── errorHandler.js       # 404 e erros globais
 │   │   └── utils/httpError.js
 │   ├── .env.example
 │   ├── knexfile.js
@@ -173,7 +197,8 @@ O frontend roda na porta **3001** (`next dev -p 3001`) porque a 3000 é da API.
 │   └── package.json
 ├── docs/
 │   ├── veiculos.postman_collection.json
-│   └── requests.http
+│   ├── requests.http
+│   └── usuarios.sql                  # script da tabela usuarios
 ├── .gitignore
 └── README.md
 ```
@@ -198,6 +223,18 @@ Tabela `veiculos` (banco `banco`):
 - `tipo_propulsao_enum`: `hibrido`, `eletrico`
 - `status_producao_enum`: `em_producao`, `descontinuado`
 
+Tabela `usuarios` (Etapa 2), no mesmo banco:
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| id | SERIAL | PRIMARY KEY |
+| nome | VARCHAR(100) | NOT NULL |
+| email | VARCHAR(150) | NOT NULL, UNIQUE |
+| senha | VARCHAR(100) | NOT NULL; guarda **somente o hash do bcrypt** (60 caracteres), nunca a senha original |
+| level | INT | NOT NULL, DEFAULT 1 (1 = usuário comum, 2 = administrador) |
+
+Ela é criada por `npm run db:usuarios` (script idempotente com `CREATE TABLE IF NOT EXISTS`, que não altera uma tabela já existente). Se preferir, o mesmo SQL está em [`docs/usuarios.sql`](docs/usuarios.sql) para rodar no SQL Editor do Neon.
+
 > ⚠️ **`npm run db:setup` é opcional e serve apenas para um banco NOVO** (ex.: seu próprio projeto no Neon). Ele é idempotente: cria os tipos (`combustao`, `hibrido`, `eletrico` / `em_producao`, `descontinuado`, `planejado`) e a tabela só se ainda não existirem. **Não execute no banco do professor**, que já está pronto.
 
 **Conexão:** `knexfile.js` lê `DATABASE_URL` do `.env`, usa `client: 'pg'` e SSL habilitado com verificação de certificado. Como o pg já trata `sslmode=require` como `verify-full`, o `knexfile` explicita `verify-full` para não emitir aviso. O pool é pequeno (`min: 0, max: 2`), próprio para ambiente serverless com o *pooler* do Neon. Os valores `DECIMAL`, que o driver devolve como string, são convertidos para `number` em `db.js`.
@@ -206,23 +243,61 @@ Tabela `veiculos` (banco `banco`):
 
 Base local: `http://localhost:3000`
 
-| Método | Rota | Sucesso | Erros |
-|---|---|---|---|
-| GET | `/veiculos` | **200** array (vazio se não houver), ordenado por id | 500 |
-| GET | `/veiculos/:id` | **200** objeto | 400 id inválido, 404 inexistente |
-| POST | `/veiculos` | **201** veículo criado (com id) | 400 validação / JSON malformado |
-| PUT | `/veiculos/:id` | **200** veículo atualizado | 400 validação / nenhum campo / id inválido, 404 inexistente |
-| DELETE | `/veiculos/:id` | **204** sem conteúdo | 400 id inválido, 404 inexistente |
-| GET | `/veiculos/meta/enums` | **200** `{ tipo_propulsao: [...], status_producao: [...] }` | 500 |
-| GET | `/api/health` | **200** `{ "status": "ok" }` | — |
+As rotas **protegidas** exigem o cabeçalho `Authorization: Bearer <token>`, com o token obtido em `POST /login`. Sem ele, ou com token inválido, a resposta é **401** antes de qualquer validação do corpo.
+
+| Método | Rota | Acesso | Sucesso | Erros |
+|---|---|---|---|---|
+| POST | `/usuarios` | Público | **201** `{ id, nome, email, level }` (sem senha) | 400 validação, 409 e-mail já cadastrado |
+| POST | `/login` | Público | **200** `{ token, mensagem }` | 400 falta email ou senha, 401 credenciais inválidas |
+| GET | `/veiculos` | Público | **200** array (vazio se não houver), ordenado por id | 500 |
+| GET | `/veiculos/:id` | Público | **200** objeto | 400 id inválido, 404 inexistente |
+| POST | `/veiculos` | 🔒 Protegido | **201** veículo criado (com id) | 401 token, 400 validação / JSON malformado |
+| PUT | `/veiculos/:id` | 🔒 Protegido | **200** veículo atualizado | 401 token, 400 validação / nenhum campo / id inválido, 404 inexistente |
+| DELETE | `/veiculos/:id` | 🔒 Protegido | **204** sem conteúdo | 401 token, 400 id inválido, 404 inexistente |
+| GET | `/veiculos/meta/enums` | Público | **200** `{ tipo_propulsao: [...], status_producao: [...] }` | 500 |
+| GET | `/api/health` | Público | **200** `{ "status": "ok" }` | — |
 
 ### Exemplos
 
-**POST /veiculos**
+**POST /usuarios**
+
+```http
+POST /usuarios
+Content-Type: application/json
+
+{ "nome": "Maria Silva", "email": "maria@email.com", "senha": "123456" }
+```
+
+Resposta `201 Created` (o campo `level` é opcional no cadastro e vale 1 por padrão):
+
+```json
+{ "id": 1, "nome": "Maria Silva", "email": "maria@email.com", "level": 1 }
+```
+
+**POST /login**
+
+```http
+POST /login
+Content-Type: application/json
+
+{ "email": "maria@email.com", "senha": "123456" }
+```
+
+Resposta `200 OK`:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "mensagem": "Autenticação realizada com sucesso"
+}
+```
+
+**POST /veiculos** (com o token do login)
 
 ```http
 POST /veiculos
 Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 {
   "modelo": "DriveCore Volt GT",
@@ -277,6 +352,50 @@ Resposta `200 OK` com o registro completo atualizado.
 { "erro": "Veículo com id 999999 não encontrado." }
 ```
 
+## Autenticação (Etapa 2)
+
+**Cadastro (`createUser`, em `controllerUsuarios.js`)**
+
+1. Valida `nome`, `email` e `senha` (obrigatórios; senha com ao menos 6 caracteres). Falhou: **400** com `detalhes` por campo.
+2. O e-mail é gravado sem espaços nas pontas e em minúsculas, então `Maria@Email.com` e `maria@email.com` são o mesmo usuário.
+3. Se o e-mail já existe: **409** `{ "erro": "E-mail já cadastrado." }`. O `UNIQUE` da coluna também barra dois cadastros simultâneos com o mesmo e-mail (o erro `23505` do PostgreSQL vira 409).
+4. Gera o hash com `bcrypt.hash(senha, 10)` e grava só o hash.
+5. Responde **201** com `id`, `nome`, `email` e `level`. A senha e o hash nunca saem na resposta: o `INSERT` usa `returning(['id', 'nome', 'email', 'level'])`.
+
+**Login (`authUser`, em `controllerUsuarios.js`)**
+
+1. Sem `email` ou `senha`: **400** `{ "erro": "Informe email e senha." }`.
+2. Busca o usuário pelo e-mail e compara a senha com `bcrypt.compare`.
+3. E-mail inexistente e senha incorreta devolvem **a mesma resposta**: **401** `{ "erro": "Credenciais inválidas" }`. Quando o e-mail não existe, a senha é comparada com um hash fictício, para que as duas situações levem o mesmo tempo e não revelem se o e-mail está cadastrado.
+4. Sucesso: **200** com o token gerado por `jwt.sign({ id, nome, level }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN })`.
+
+**Middleware (`src/middlewares/auth.js`)**
+
+1. Lê o cabeçalho `Authorization` no formato `Bearer <token>`.
+2. Sem cabeçalho ou fora do formato: **401** `{ "erro": "Token não informado" }`.
+3. Valida com `jwt.verify(token, process.env.JWT_SECRET)`, aceitando só o algoritmo `HS256`.
+4. Token inválido, adulterado, assinado com outro segredo ou expirado: **401** `{ "erro": "Token inválido ou expirado" }`.
+5. Token válido: guarda o payload decodificado em `req.usuario` e chama `next()`.
+
+O middleware é passado como **segundo argumento** apenas das rotas que alteram veículos:
+
+```js
+router.post('/veiculos', auth, controllerVeiculos.criar);
+router.put('/veiculos/:id', auth, controllerVeiculos.atualizar);
+router.delete('/veiculos/:id', auth, controllerVeiculos.remover);
+```
+
+**Variáveis de ambiente**
+
+| Variável | Uso |
+|---|---|
+| `DATABASE_URL` | Conexão com o Neon (a mesma da Etapa 1) |
+| `JWT_SECRET` | Segredo que assina e valida os tokens. Fica só no `.env` e na Vercel, nunca no código |
+| `JWT_EXPIRES_IN` | Validade do token (ex.: `1h`, `15m`, `7d`) |
+| `PORT` | Porta local (padrão 3000) |
+
+Se o `JWT_SECRET` não estiver definido, a API avisa no console ao iniciar.
+
 ## Validações e tratamento de erros
 
 | Campo | Regra |
@@ -289,6 +408,15 @@ Resposta `200 OK` com o registro completo atualizado.
 | `preco_base` | número obrigatório > 0 e ≤ 99.999.999,99, até 2 casas |
 | `status_producao` | opcional no POST (padrão `em_producao`); se enviado, deve existir em `status_producao_enum` |
 | `:id` | inteiro positivo, senão **400** |
+
+**Usuários**
+
+| Campo | Regra |
+|---|---|
+| `nome` | texto obrigatório, até 100 caracteres (espaços nas pontas são removidos) |
+| `email` | obrigatório, formato `nome@dominio.ext`, até 150 caracteres, único (comparado em minúsculas) |
+| `senha` | obrigatória, de 6 caracteres até 72 bytes (limite do bcrypt, que ignoraria o restante) |
+| `level` | opcional; `1` (usuário comum, padrão) ou `2` (administrador) |
 
 - **PUT** é parcial: valida só os campos enviados, ignora campos desconhecidos (inclusive `id`, que nunca é alterado) e retorna **400** se nenhum campo válido for enviado.
 - Todas as respostas de erro seguem o formato `{ "erro": "...", "detalhes": [...] }` (`detalhes` é opcional).
@@ -303,7 +431,41 @@ Os testes foram feitos com **Postman** (coleção em [`docs/veiculos.postman_col
 2. Ajuste a variável de coleção `baseUrl` (`http://localhost:3000` ou a URL do deploy).
 3. Rode a coleção inteira (**Run collection**) **na ordem**. O POST de sucesso salva o id criado em `{{veiculoId}}`, que as requisições seguintes usam, e o DELETE final remove o registro de teste.
 
-Também é possível rodar pela linha de comando: `npx newman run docs/veiculos.postman_collection.json`. Resultado local: **17 requisições, 35 asserções, 0 falhas**.
+Também é possível rodar pela linha de comando: `npx newman run docs/veiculos.postman_collection.json`.
+
+**Etapa 2:** a coleção ganhou as pastas **Usuários e login** e **Rotas protegidas sem token válido**. O cadastro gera um e-mail único a cada execução (variável `{{email}}`), o login salva o JWT em `{{token}}`, e todas as requisições `POST`, `PUT` e `DELETE` de veículos enviam `Authorization: Bearer {{token}}`. No `requests.http`, o token do login é reaproveitado com `{{login.response.body.token}}`. Total: **31 requisições**.
+
+### POST /usuarios
+
+| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
+|---|---|---|---|---|---|
+| U1 | Sucesso | `{ "nome": "Maria Silva", "email": "maria@email.com", "senha": "123456" }` | 201 | `{ id, nome, email, level: 1 }`, sem senha | `docs/prints/u01-usuario-201.png` |
+| U2 | E-mail já cadastrado | mesmo e-mail do U1 | 409 | `{ "erro": "E-mail já cadastrado." }` | `docs/prints/u02-usuario-409.png` |
+| U3 | Campos ausentes | `{ "nome": "Sem email e senha" }` | 400 | `detalhes` com email e senha | `docs/prints/u03-usuario-400.png` |
+| U4 | Senha curta | `"senha": "123"` | 400 | `detalhes`: "deve ter ao menos 6 caracteres" | `docs/prints/u04-senha-curta.png` |
+
+### POST /login
+
+| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
+|---|---|---|---|---|---|
+| U5 | Falta a senha | `{ "email": "maria@email.com" }` | 400 | `{ "erro": "Informe email e senha." }` | `docs/prints/u05-login-400.png` |
+| U6 | E-mail inexistente | `nao.existe@email.com` | 401 | `{ "erro": "Credenciais inválidas" }` | `docs/prints/u06-login-email.png` |
+| U7 | Senha incorreta | e-mail certo, senha errada | 401 | `{ "erro": "Credenciais inválidas" }` (igual ao U6) | `docs/prints/u07-login-senha.png` |
+| U8 | Sucesso | e-mail e senha corretos | 200 | `{ "token": "eyJ...", "mensagem": "Autenticação realizada com sucesso" }`; payload com `id`, `nome`, `level`, `iat` e `exp` | `docs/prints/u08-login-200.png` |
+
+### Rotas protegidas sem token válido
+
+| # | Cenário | Requisição | Status esperado | Resposta esperada | Print |
+|---|---|---|---|---|---|
+| A1 | Sem token | `POST /veiculos` sem `Authorization` | 401 | `{ "erro": "Token não informado" }` | `docs/prints/a01-sem-token.png` |
+| A2 | Fora do formato | `Authorization: <token>` (sem `Bearer`) | 401 | `{ "erro": "Token não informado" }` | `docs/prints/a02-formato.png` |
+| A3 | Token adulterado | `Authorization: Bearer <token>adulterado` | 401 | `{ "erro": "Token inválido ou expirado" }` | `docs/prints/a03-adulterado.png` |
+| A4 | PUT sem token | `PUT /veiculos/{id}` | 401 | `{ "erro": "Token não informado" }` | `docs/prints/a04-put-sem-token.png` |
+| A5 | DELETE sem token | `DELETE /veiculos/{id}` | 401 | `{ "erro": "Token não informado" }` | `docs/prints/a05-delete-sem-token.png` |
+| A6 | Token expirado | rode a API com `JWT_EXPIRES_IN=10s`, faça login e espere 10 segundos antes do `DELETE` | 401 | `{ "erro": "Token inválido ou expirado" }` | `docs/prints/a06-expirado.png` |
+| A7 | GET continua público | `GET /veiculos/{id}` sem token | 200 | Objeto do veículo | `docs/prints/a07-get-publico.png` |
+
+Os cenários das tabelas abaixo (Etapa 1) continuam valendo; os de `POST`, `PUT` e `DELETE` agora são feitos **com** o token.
 
 ### GET /veiculos
 
@@ -374,6 +536,13 @@ Também é possível rodar pela linha de comando: `npx newman run docs/veiculos.
 | 14 | Parar o backend e recarregar | Tela de erro com o botão **Tentar novamente** |
 | 15 | Abrir em largura de celular | Sidebar vira menu lateral (☰) e a tabela vira cards |
 | 16 | Navegar só com teclado (Tab/Enter/Esc) | Foco visível; modais prendem o foco e fecham com Esc |
+| 17 | Sem login, clicar em **Novo Veículo** | Abre o modal "Entrar no DriveCore" |
+| 18 | Entrar com senha errada | Mensagem "Credenciais inválidas" no modal |
+| 19 | **Criar conta** com senha de 3 caracteres | Erro no campo senha (mínimo de 6) |
+| 20 | Criar conta com dados válidos | Login automático, iniciais do usuário na topbar e o formulário de Novo Veículo abre |
+| 21 | Cadastrar, editar e excluir um veículo logado | Funcionam normalmente (token enviado) |
+| 22 | Clicar em **Sair** e tentar excluir | Modal de login abre antes da confirmação |
+| 23 | Com o token vencido (ou alterado no `localStorage`), tentar excluir | Aviso de sessão expirada, modal de login; após entrar, a confirmação reabre |
 
 ## Frontend
 
@@ -383,6 +552,9 @@ Painel **DriveCore**: tema escuro por padrão (claro opcional, salvo no `localSt
 - `src/lib/api.ts` centraliza os `fetch`, tipa as respostas, converte erros `{ erro, detalhes }` em `ApiError` e trata respostas 204.
 - Os erros de validação devolvidos pela API (`detalhes`) aparecem nos campos do formulário.
 - As cores dos badges vêm de palavras-chave do valor do enum (ex.: "eletrico" → azul, "hibrido" → verde, "em_producao" → âmbar, "descontinuado" → vermelho), com cor neutra para valores desconhecidos.
+- **Login (Etapa 2):** sem sessão, a topbar mostra o botão **Entrar**. Ao clicar em **Novo Veículo**, **Editar** ou **Excluir** sem estar logado, abre o modal de login (com a opção **Criar conta**, que cadastra em `POST /usuarios` e já entra em seguida). Depois do login, a ação que foi pedida continua sozinha.
+- O token do `POST /login` fica no `localStorage` (`src/lib/auth.ts`) e é enviado como `Authorization: Bearer <token>` apenas nas requisições `POST`, `PUT` e `DELETE` de veículos. A topbar mostra as iniciais do usuário (lidas do payload do JWT) e o botão **Sair**.
+- Se a API responder **401** numa ação protegida (token expirado ou inválido), a sessão local é descartada e o modal de login abre por cima do formulário, que mantém os dados digitados. Na exclusão, a confirmação reabre depois do login.
 - Logo recriado em SVG (`src/components/Logo.tsx`, variantes `icon`, `compact` e `full`) e também em `public/brand/`; o favicon é `src/app/icon.svg`.
 
 **Proxy para a API (`next.config.ts`):**
@@ -392,6 +564,8 @@ Painel **DriveCore**: tema escuro por padrão (claro opcional, salvo no `localSt
 | `/api/veiculos` | `${API_URL}/veiculos` |
 | `/api/veiculos/:path*` | `${API_URL}/veiculos/:path*` |
 | `/api/health` | `${API_URL}/api/health` |
+| `/api/login` | `${API_URL}/login` |
+| `/api/usuarios` | `${API_URL}/usuarios` |
 
 > O prefixo é `/api/veiculos`, e não `/veiculos`, porque `/veiculos` e `/veiculos/[id]` são páginas do painel. Um rewrite direto em `/veiculos/*` faria a navegação para `/veiculos/5` devolver o JSON da API em vez da página. A API continua respondendo em `/veiculos`, como pede o enunciado.
 
@@ -415,7 +589,7 @@ Confira no GitHub que **nenhum `.env`** foi enviado (só os `.env.example`).
 1. Na Vercel: **Add New… → Project** → importe o repositório.
 2. **Root Directory:** `backend`.
 3. **Framework Preset:** `Other`. Não é preciso comando de build.
-4. **Environment Variables:** `DATABASE_URL` = connection string do Neon (URL *pooler*).
+4. **Environment Variables:** `DATABASE_URL` = connection string do Neon (URL *pooler*), `JWT_SECRET` = segredo próprio (diferente do usado localmente) e `JWT_EXPIRES_IN` = `1h`.
 5. **Deploy**. O `vercel.json` envia todas as rotas para a função `api/index.js`, que exporta o app Express.
 6. Teste: `https://drive-core-api.vercel.app/api/health` → `{"status":"ok"}` e `https://drive-core-api.vercel.app/veiculos`.
 
@@ -435,5 +609,9 @@ Em *Project Settings → Environment Variables*, defina as variáveis ao menos p
 - `.env` e `.env*.local` estão no `.gitignore`; só os `.env.example` (com placeholders) são versionados.
 - A `DATABASE_URL` existe apenas no backend e nunca é registrada em log. Erros 500 não expõem detalhes internos.
 - Consultas sempre parametrizadas via Knex.
+- Senhas guardadas só como hash do bcrypt (custo 10); a resposta da API nunca inclui a senha nem o hash.
+- O `JWT_SECRET` fica apenas em variável de ambiente. O login não revela se um e-mail está cadastrado (mesma mensagem e mesmo tempo de resposta).
+- O middleware aceita apenas tokens `HS256`, o que impede tokens forjados com `alg: none` ou outro algoritmo.
+- Pelo enunciado, o cadastro é público e aceita `level` opcional. Isso permite que qualquer pessoa se cadastre como administrador (`level: 2`); como o `level` ainda não restringe nenhuma rota, não há impacto nesta etapa, mas em uma API real o cadastro de administradores deveria exigir um administrador autenticado.
 - ⚠️ A senha do banco aparece no enunciado do trabalho (PDF), então deve ser considerada **exposta**. Se o professor permitir, **rotacione a senha** no console do Neon (*Roles → Reset password*) e atualize o `.env` e a variável na Vercel.
 - O banco do professor provavelmente é **compartilhado** com a turma: os testes criam e removem apenas os próprios registros.

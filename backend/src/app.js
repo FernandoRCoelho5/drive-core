@@ -6,6 +6,10 @@ const cors = require('cors');
 const routes = require('./routes');
 const { rotaNaoEncontrada, tratarErros } = require('./middlewares/errorHandler');
 
+if (!process.env.JWT_SECRET) {
+  console.warn('[auth] JWT_SECRET não definida. O login e as rotas protegidas não vão funcionar (veja .env.example).');
+}
+
 const app = express();
 
 app.disable('x-powered-by');
@@ -17,15 +21,18 @@ app.get('/', (req, res) => {
   res.json({
     nome: 'DriveCore API',
     descricao: 'API REST de gerenciamento de veículos',
-    rotas: [
-      'GET /veiculos',
-      'GET /veiculos/:id',
-      'POST /veiculos',
-      'PUT /veiculos/:id',
-      'DELETE /veiculos/:id',
-      'GET /veiculos/meta/enums',
-      'GET /api/health',
-    ],
+    rotas: {
+      publicas: [
+        'POST /usuarios',
+        'POST /login',
+        'GET /veiculos',
+        'GET /veiculos/:id',
+        'GET /veiculos/meta/enums',
+        'GET /api/health',
+      ],
+      protegidas: ['POST /veiculos', 'PUT /veiculos/:id', 'DELETE /veiculos/:id'],
+    },
+    autenticacao: 'Envie o cabeçalho "Authorization: Bearer <token>" obtido em POST /login.',
   });
 });
 

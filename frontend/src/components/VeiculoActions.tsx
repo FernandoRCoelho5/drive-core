@@ -3,11 +3,13 @@
 // Provider com as ações de veículo compartilhadas pela aplicação:
 // abrir o modal de cadastro/edição e confirmar exclusões. Assim o botão
 // "Novo Veículo" da topbar e as linhas da tabela usam o mesmo modal.
+// Todas as ações exigem login: sem sessão, o modal de login abre antes.
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Loader2 } from "lucide-react";
-import { api, mensagemDeErro } from "@/lib/api";
+import { api, eErroDeSessao, mensagemDeErro } from "@/lib/api";
 import type { Enums, Veiculo } from "@/types/veiculo";
+import { useAuth } from "./AuthProvider";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
 import { useToast } from "./Toaster";
@@ -31,6 +33,7 @@ const VeiculoActionsContext = createContext<VeiculoActionsApi | null>(null);
 export function VeiculoActionsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const toast = useToast();
+  const { exigirLogin } = useAuth();
 
   const [form, setForm] = useState<EstadoForm>({ modo: "fechado" });
   const [enums, setEnums] = useState<EstadoEnums>({ tipo: "inicial" });
@@ -57,13 +60,13 @@ export function VeiculoActionsProvider({ children }: { children: ReactNode }) {
 
   const acoes = useMemo<VeiculoActionsApi>(
     () => ({
-      abrirCadastro: () => abrir({ modo: "criar" }),
-      abrirEdicao: (veiculo) => abrir({ modo: "editar", veiculo }),
+      abrirCadastro: () => exigirLogin(() => abrir({ modo: "criar" })),
+      abrirEdicao: (veiculo) => exigirLogin(() => abrir({ modo: "editar", veiculo })),
       confirmarExclusao: (veiculos, opcoes) => {
-        if (veiculos.length > 0) setExclusao({ veiculos, opcoes });
+        if (veiculos.length > 0) exigirLogin(() => setExclusao({ veiculos, opcoes }));
       },
     }),
-    [abrir],
+    [abrir, exigirLogin],
   );
 
   const fecharForm = () => setForm({ modo: "fechado" });
@@ -82,6 +85,12 @@ export function VeiculoActionsProvider({ children }: { children: ReactNode }) {
       );
     } catch (erro) {
       toast.erro(mensagemDeErro(erro));
+      if (eErroDeSessao(erro)) {
+        // Sessão expirada: pede login e reabre a confirmação com o que faltou excluir.
+        const restantes = exclusao.veiculos.slice(removidos);
+        const opcoes = exclusao.opcoes;
+        exigirLogin(() => setExclusao({ veiculos: restantes, opcoes }));
+      }
     } finally {
       setExcluindo(false);
       setExclusao(null);

@@ -1,8 +1,14 @@
 ### DriveCore API — testes manuais (extensão REST Client do VS Code)
 ### Ajuste @baseUrl para a URL do deploy, se necessário.
-### Execute na ordem: o POST de sucesso salva o id criado em {{criar.response.body.id}}.
+### Execute na ordem:
+###   - o cadastro (U1) cria o usuário de @email; se ele já existir, o U1 retorna 409 e o login funciona do mesmo jeito;
+###   - o login (U8) salva o token em {{login.response.body.token}};
+###   - o POST de sucesso (3) salva o id criado em {{criar.response.body.id}}.
 
 @baseUrl = http://localhost:3000
+@email = maria@email.com
+@senha = 123456
+@token = {{login.response.body.token}}
 
 ### 0. Saúde da API — 200
 GET {{baseUrl}}/api/health
@@ -10,13 +16,96 @@ GET {{baseUrl}}/api/health
 ### 1. Enums aceitos pelo banco — 200
 GET {{baseUrl}}/veiculos/meta/enums
 
-### 2. GET /veiculos — lista todos — 200 (array, vazio se não houver registros)
+# ===========================================================================
+# Usuários e login (rotas públicas)
+# ===========================================================================
+
+### U1. POST /usuarios — cadastro — 201 (id, nome, email, level; sem senha)
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Maria Silva",
+  "email": "{{email}}",
+  "senha": "{{senha}}"
+}
+
+### U2. POST /usuarios — e-mail já cadastrado — 409
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Outra Maria",
+  "email": "{{email}}",
+  "senha": "abcdef"
+}
+
+### U3. POST /usuarios — campos obrigatórios ausentes — 400
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Sem email e senha"
+}
+
+### U4. POST /usuarios — senha com menos de 6 caracteres — 400
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Senha curta",
+  "email": "curta@email.com",
+  "senha": "123"
+}
+
+### U5. POST /login — falta a senha — 400
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+
+### U6. POST /login — e-mail inexistente — 401 "Credenciais inválidas"
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "nao.existe@email.com",
+  "senha": "123456"
+}
+
+### U7. POST /login — senha incorreta — 401 "Credenciais inválidas" (mesma resposta do U6)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "senha": "senha-errada"
+}
+
+### U8. POST /login — sucesso — 200 com token
+# @name login
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "senha": "{{senha}}"
+}
+
+# ===========================================================================
+# Veículos
+# ===========================================================================
+
+### 2. GET /veiculos — lista todos — 200 (público)
 GET {{baseUrl}}/veiculos
 
-### 3. POST /veiculos — sucesso, sem status_producao (deve gravar 'em_producao') — 201
+### 3. POST /veiculos — sucesso com token, sem status_producao (deve gravar 'em_producao') — 201
 # @name criar
 POST {{baseUrl}}/veiculos
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "modelo": "DriveCore Volt GT",
@@ -30,6 +119,7 @@ Content-Type: application/json
 ### 4. POST /veiculos — dados inválidos — 400 com "detalhes" por campo
 POST {{baseUrl}}/veiculos
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "modelo": "",
@@ -42,16 +132,18 @@ Content-Type: application/json
 ### 5. POST /veiculos — campos obrigatórios ausentes — 400
 POST {{baseUrl}}/veiculos
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {}
 
 ### 6. POST /veiculos — JSON malformado — 400
 POST {{baseUrl}}/veiculos
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 { "modelo": "Sem fechar"
 
-### 7. GET /veiculos/:id — sucesso — 200
+### 7. GET /veiculos/:id — sucesso — 200 (público)
 GET {{baseUrl}}/veiculos/{{criar.response.body.id}}
 
 ### 8. GET /veiculos/:id — id inexistente — 404
@@ -63,6 +155,7 @@ GET {{baseUrl}}/veiculos/abc
 ### 10. PUT /veiculos/:id — sucesso (atualização parcial) — 200
 PUT {{baseUrl}}/veiculos/{{criar.response.body.id}}
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "preco_base": 199900.90,
@@ -72,6 +165,7 @@ Content-Type: application/json
 ### 11. PUT /veiculos/:id — valor inválido — 400
 PUT {{baseUrl}}/veiculos/{{criar.response.body.id}}
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "capacidade_bateria_kwh": 75.555
@@ -80,6 +174,7 @@ Content-Type: application/json
 ### 12. PUT /veiculos/:id — nenhum campo válido — 400
 PUT {{baseUrl}}/veiculos/{{criar.response.body.id}}
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "campo_que_nao_existe": 1
@@ -88,16 +183,63 @@ Content-Type: application/json
 ### 13. PUT /veiculos/:id — id inexistente — 404
 PUT {{baseUrl}}/veiculos/999999
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "modelo": "Não existe"
 }
 
+# ===========================================================================
+# Rotas protegidas sem token válido (todas 401)
+# ===========================================================================
+
+### A1. POST /veiculos sem token — 401 "Token não informado"
+POST {{baseUrl}}/veiculos
+Content-Type: application/json
+
+{
+  "modelo": "Sem token",
+  "tipo_propulsao": "eletrico",
+  "ano_modelo": 2026,
+  "preco_base": 100000
+}
+
+### A2. POST /veiculos fora do formato Bearer — 401 "Token não informado"
+POST {{baseUrl}}/veiculos
+Content-Type: application/json
+Authorization: {{token}}
+
+{}
+
+### A3. POST /veiculos com token adulterado — 401 "Token inválido ou expirado"
+POST {{baseUrl}}/veiculos
+Content-Type: application/json
+Authorization: Bearer {{token}}adulterado
+
+{}
+
+### A4. PUT /veiculos/:id sem token — 401
+PUT {{baseUrl}}/veiculos/{{criar.response.body.id}}
+Content-Type: application/json
+
+{
+  "preco_base": 1
+}
+
+### A5. DELETE /veiculos/:id sem token — 401
+DELETE {{baseUrl}}/veiculos/{{criar.response.body.id}}
+
+# ===========================================================================
+# Remoção e outros
+# ===========================================================================
+
 ### 14. DELETE /veiculos/:id — sucesso — 204
 DELETE {{baseUrl}}/veiculos/{{criar.response.body.id}}
+Authorization: Bearer {{token}}
 
 ### 15. DELETE /veiculos/:id — id inexistente (ou já removido) — 404
 DELETE {{baseUrl}}/veiculos/{{criar.response.body.id}}
+Authorization: Bearer {{token}}
 
 ### 16. Rota desconhecida — 404
 GET {{baseUrl}}/rota-inexistente
